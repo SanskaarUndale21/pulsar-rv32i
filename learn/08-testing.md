@@ -14,7 +14,7 @@ A **test bench** is Verilog that surrounds the design: it makes the clock, appli
 
 ## Can your tests fail?
 
-A test that cannot fail is worthless. We broke one instruction deliberately and confirmed that only its tests failed. Later, a new directed test found a real bug: an instruction right behind `EBREAK` still executed. The 41 official tests had not noticed.
+A test that cannot fail is worthless. We broke one instruction deliberately (arithmetic right shift) and confirmed that only the three programs using it failed. Later, a new directed test found a real bug: an instruction right behind `EBREAK` still executed. The 41 official tests had not noticed.
 
 ## Reading a waveform
 

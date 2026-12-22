@@ -2,11 +2,12 @@
 """
 Render a VCD file from simulation as a digital timing diagram (PNG).
 
-usage: plot_wave.py wave.vcd out.png [t_start_ns t_end_ns]
+usage: plot_wave.py wave.vcd out.png [t_start_ns t_end_ns | trace.csv]
 
 Minimal VCD parser + matplotlib drawing: 1-bit signals as square waves,
 buses as labelled hexagon segments, like GTKWave but reproducible in CI.
 """
+import csv
 import sys
 
 import matplotlib
@@ -68,7 +69,10 @@ def parse_vcd(path):
             if code in ids:
                 changes[ids[code]].append((t, line[0]))
         elif line[0] == "b":
-            val, code = line[1:].split()
+            parts = line[1:].split()
+            if len(parts) != 2:         # zero-width value (some Icarus versions emit these)
+                continue
+            val, code = parts
             if code in ids:
                 changes[ids[code]].append((t, val))
     return changes
@@ -143,9 +147,22 @@ def draw(changes, out, t0, t1):
     fig.savefig(out, dpi=150)
 
 
+def window_from_trace(path):
+    """start time (ns) of the first load-use stall that is followed closely by a flush"""
+    rows = list(csv.DictReader(open(path)))
+    for i, r in enumerate(rows):
+        if r["stall"] == "1" and any(x["flush"] == "1" for x in rows[i:i + 8]):
+            return int(rows[max(0, i - 4)]["cycle"]) * 20.0
+    return 0.0
+
+
 if __name__ == "__main__":
     ch = parse_vcd(sys.argv[1])
-    t0 = float(sys.argv[3]) if len(sys.argv) > 3 else 0.0
-    t1 = float(sys.argv[4]) if len(sys.argv) > 4 else max(t for v in ch.values() for t, _ in v)
+    if len(sys.argv) > 3 and sys.argv[3].endswith(".csv"):
+        t0 = window_from_trace(sys.argv[3])
+        t1 = t0 + 470
+    else:
+        t0 = float(sys.argv[3]) if len(sys.argv) > 3 else 0.0
+        t1 = float(sys.argv[4]) if len(sys.argv) > 4 else max(t for v in ch.values() for t, _ in v)
     draw(ch, sys.argv[2], t0, t1)
     print("wrote", sys.argv[2])

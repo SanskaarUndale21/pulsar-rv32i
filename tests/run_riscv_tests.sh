@@ -16,22 +16,31 @@ fi
 
 iverilog -g2012 -o "$OUT/tb.vvp" "$ROOT/sim/tb_soc.v" "$ROOT"/rtl/pulsar_soc.v "$ROOT"/rtl/pulsar_core.v "$ROOT"/rtl/uart_tx.v
 
-pass=0; fail=0; failed=""
-printf "%-10s %-6s %s\n" TEST RESULT CYCLES > "$OUT/summary.txt"
-for src in "$UP"/isa/rv32ui/*.S; do
+run_one() {
+    local src="$1" t res cyc
     t=$(basename "$src" .S)
-    case "$t" in fence_i|ma_data) continue ;; esac
-    "$CC" -march=rv32i -mabi=ilp32 -nostdlib -nostartfiles -static \
-        -I"$ROOT/tests/env" -I"$UP/isa/macros/scalar" \
-        -T "$ROOT/sw/common/link.ld" "$src" -o "$OUT/$t.elf"
-    python3 "$ROOT/tools/elf2hex.py" "$OUT/$t.elf" "$OUT/$t.imem.hex" "$OUT/$t.dmem.hex"
-    res=$(vvp -n "$OUT/tb.vvp" +imem="$OUT/$t.imem.hex" +dmem="$OUT/$t.dmem.hex" +max_cycles=100000 | grep -E "PASS|FAIL|TIMEOUT" | tail -1)
-    cyc=$(echo "$res" | sed -n 's/.*cycles=\([0-9]*\).*/\1/p')
-    if echo "$res" | grep -q PASS; then
-        pass=$((pass+1)); printf "%-10s %-6s %s\n" "$t" PASS "$cyc" | tee -a "$OUT/summary.txt"
+    if "$CC" -march=rv32i -mabi=ilp32 -nostdlib -nostartfiles -static \
+            -I"$ROOT/tests/env" -I"$UP/isa/macros/scalar" \
+            -T "$ROOT/sw/common/link.ld" "$src" -o "$OUT/$t.elf" &&
+       python3 "$ROOT/tools/elf2hex.py" "$OUT/$t.elf" "$OUT/$t.imem.hex" "$OUT/$t.dmem.hex"; then
+        res=$(vvp -n "$OUT/tb.vvp" +imem="$OUT/$t.imem.hex" +dmem="$OUT/$t.dmem.hex" +max_cycles=100000 |
+              grep -E "PASS|FAIL|TIMEOUT" | tail -1)
     else
-        fail=$((fail+1)); failed="$failed $t"; printf "%-10s %-6s %s\n" "$t" FAIL "$res" | tee -a "$OUT/summary.txt"
+        res="FAIL (build error)"
     fi
-done
-echo "rv32ui: $pass passed, $fail failed$failed" | tee -a "$OUT/summary.txt"
-[ "$fail" -eq 0 ]
+    cyc=$(echo "$res" | sed -n 's/.*cycles=\([0-9]*\).*/\1/p')
+    case "$res" in
+        *PASS*) printf "%-10s %-6s %s\n" "$t" PASS "$cyc" ;;
+        *)      printf "%-10s %-6s %s\n" "$t" FAIL "$res" ;;
+    esac
+}
+export -f run_one
+export ROOT UP OUT CC
+
+# the programs are independent, so run them in parallel
+expected=$(ls "$UP"/isa/rv32ui/*.S | grep -vcE '/(fence_i|ma_data)\.S$')
+ls "$UP"/isa/rv32ui/*.S | grep -vE '/(fence_i|ma_data)\.S$' |
+    xargs -P "$(nproc)" -I{} bash -c 'run_one "$1"' _ {} | sort | tee "$OUT/summary.txt"
+pass=$(grep -c " PASS " "$OUT/summary.txt" || true)
+echo "rv32ui: $pass passed, $((expected - pass)) failed" | tee -a "$OUT/summary.txt"
+[ "$expected" -gt 0 ] && [ "$pass" -eq "$expected" ]

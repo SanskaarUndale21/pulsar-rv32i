@@ -19,7 +19,7 @@ These programs check instruction behaviour. They are not the RISC-V Internationa
 
 Two checks that it does:
 
-1. **Injected bug.** Changing SRA to a logical shift makes `sra` and `srai` fail while `add` still passes.
+1. **Injected bug.** Changing SRA to a logical shift makes exactly three programs fail: `sra`, `srai`, and `lui` (whose test uses `srai` to check its result). The other 38 still pass.
 2. **Real bug.** `halt_precise` failed on an earlier version of the core: a store directly behind `EBREAK` still wrote to memory.
 
 ## Benchmark answers

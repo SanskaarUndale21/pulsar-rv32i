@@ -32,7 +32,7 @@ plots: $(TB)
 	vvp -n $(TB) +imem=build/sw/bench/imem.hex +dmem=build/sw/bench/dmem.hex \
 	    +trace=build/bench_trace.csv +vcd=build/bench.vcd > build/bench.log
 	$(PYTHON) tools/plot_pipeline.py build/bench_trace.csv build/sw/bench/bench.dis docs/images/pipeline_diagram.png
-	$(PYTHON) tools/plot_wave.py build/bench.vcd docs/images/core_waveform.png 101860 102330
+	$(PYTHON) tools/plot_wave.py build/bench.vcd docs/images/core_waveform.png build/bench_trace.csv
 	$(PYTHON) tools/plot_bench.py build/bench_trace.csv build/bench.log docs/images/cpi_breakdown.png
 
 lint:
