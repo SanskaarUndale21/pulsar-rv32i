@@ -1,0 +1,11 @@
+build/
+tests/upstream/
+fpga/*
+!fpga/de0cv_top.v
+!fpga/pulsar_de0cv.sdc
+!fpga/pulsar_de0cv.tcl
+sim/modelsim/work/
+sim/modelsim/transcript
+*.vcd
+*.wlf
+__pycache__/

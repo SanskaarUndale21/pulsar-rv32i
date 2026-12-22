@@ -1,0 +1,23 @@
+digraph soc {
+  rankdir=LR; bgcolor=white; pad=0.3; nodesep=0.3; ranksep=0.55;
+  node [shape=box, style="rounded,filled", fontname="Helvetica", fontsize=11];
+  edge [fontname="Helvetica", fontsize=9, color="#444444"];
+  imem [label="IMEM 16 KB\nblock RAM\n0x0000_0000", fillcolor="#cfe0f5"];
+  subgraph cluster_core { label="pulsar_core: 5-stage pipeline"; style=rounded; fontname="Helvetica-Bold"; color="#4C72B0";
+    ifs [label="IF\nnext PC", fillcolor="#d9e6f5"];
+    id  [label="ID\ndecode\nregister file\nhazard check", fillcolor="#b7d3ee"];
+    ex  [label="EX\nforwarding muxes\nALU\nbranch compare", fillcolor="#ffd9a8"];
+    mem [label="MEM\nload align", fillcolor="#c9e8c4"];
+    wb  [label="WB\nregister write", fillcolor="#e3d3f0"];
+    ifs -> id -> ex -> mem -> wb;
+    mem -> ex [label="forward", color="#C44E52", constraint=false];
+    wb -> ex [label="forward", color="#C44E52", constraint=false];
+    ex -> ifs [label="redirect", color="#DD8452", constraint=false];
+  }
+  bus [label="address\ndecode", fillcolor="#eeeeee"];
+  dmem [label="DMEM 16 KB\n4 byte lanes\n0x0001_0000", fillcolor="#cfe0f5"];
+  mmio [label="MMIO 0x8000_0000\nLEDs, HEX, switches, keys\nUART TX\ncycle + instret counters", fillcolor="#fff2cc"];
+  imem -> ifs [dir=both];
+  mem -> bus [dir=both, label="address in EX,\ndata in MEM"];
+  bus -> dmem [dir=both]; bus -> mmio [dir=both];
+}
